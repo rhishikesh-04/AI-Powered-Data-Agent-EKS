@@ -31,3 +31,24 @@ data/transform/
 
 # PostgreSQL database backups
 db_backup/
+
+# Kubernetes sensitive configuration
+k8s/secret.yaml
+k8s/secrets.yaml
+k8s/secrets/
+k8s/*.local.yaml
+
+# Kubernetes cluster credentials
+.kube/
+kubeconfig
+kubeconfig.yaml
+kubeconfig.yml
+
+# AWS credentials
+.aws/
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx

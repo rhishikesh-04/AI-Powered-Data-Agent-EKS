@@ -1,4 +1,3 @@
-
 name: AI Data Agent CI
 
 on:
@@ -9,11 +8,10 @@ on:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   test:
-    name: Run ETL Unit Tests
+    name: Test and Build Application
     runs-on: ubuntu-latest
 
     steps:
@@ -36,22 +34,3 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t ai-data-agent:ci .
-
-
-      - name: Login to GitHub Container Registry
-        if: github.event_name == 'push'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-
-      - name: Tag and push Docker image to GHCR
-        if: github.event_name == 'push'
-        run: |
-          IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}
-          docker tag ai-data-agent:ci $IMAGE:latest
-          docker tag ai-data-agent:ci $IMAGE:${GITHUB_SHA}
-          docker push $IMAGE:latest
-          docker push $IMAGE:${GITHUB_SHA}
