@@ -29,8 +29,15 @@ jobs:
       - name: Install dependencies
         run: uv sync --locked --dev
 
-      - name: Run ETL tests
-        run: uv run python -m pytest tests/test_etl_filter.py tests/test_etl_extract.py -v
+      - name: Run all automated tests
+        env:
+          OPENAI_API_KEY: "sk-test-placeholder"
+          GEMINI_API_KEY: "test-placeholder"
+          GOOGLE_API_KEY: "test-placeholder"
+          ANTHROPIC_API_KEY: "test-placeholder"
+          LANGSMITH_TRACING: "false"
+          LANGCHAIN_TRACING_V2: "false"
+        run: uv run --locked python -m pytest tests/ -v
 
       - name: Build Docker image
         run: docker build -t ai-data-agent:ci .
