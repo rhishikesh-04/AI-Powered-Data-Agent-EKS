@@ -3,6 +3,12 @@ from psycopg2 import sql
 import logging
 import os
 
+from utils.sql_validator import (
+    validate_sql,
+    SQLValidationError,
+    SQLResultLimitError,
+    ALLOWED_TABLES
+)
 
 logger = logging.getLogger(__name__)
 
@@ -33,126 +39,176 @@ class DatabaseUtil:
         connection = self.connection
         cursor = None
 
-        # Verify database connection
-        if connection is None or connection.closed:
-            logger.error("Database connection unavailable")
+        try:
 
-            return (
-                "Error fetching schema details: "
-                "Database connection unavailable"
+            # Restrict schema access
+            if schema_name != "public":
+
+                raise SQLValidationError(
+                    "Unauthorized database schema."
+                )
+
+            # Verify database connection
+            if connection is None or connection.closed:
+
+                raise psycopg2.OperationalError(
+                    "Database connection unavailable"
+                )
+
+            # Enforce read-only transactions
+            connection.set_session(
+                readonly=True,
+                autocommit=False
             )
 
-        schema_info_context = (
-            f"Database Schema: {schema_name}\n"
-        )
-
-        try:
             cursor = connection.cursor()
 
-            # Retrieve table names
+            cursor.execute(
+                "SET LOCAL statement_timeout = '15s';"
+            )
+
+            cursor.execute(
+                "SET LOCAL lock_timeout = '3s';"
+            )
+
+            # Retrieve metadata for approved tables only
             cursor.execute(
                 """
-                SELECT table_name
-                FROM information_schema.tables
+                SELECT table_name, column_name, data_type
+                FROM information_schema.columns
                 WHERE table_schema = %s
-                ORDER BY table_name;
+                AND table_name = ANY(%s)
+                ORDER BY table_name, ordinal_position;
                 """,
-                (schema_name,)
+                (
+                    schema_name,
+                    sorted(ALLOWED_TABLES)
+                )
             )
 
-            tables_list = cursor.fetchall()
+            columns = cursor.fetchall()
 
-            for table in tables_list:
+            if not columns:
 
-                table_name = table[0]
-
-                schema_info_context += (
-                    f"\nTable: {table_name}\n"
+                raise RuntimeError(
+                    "No approved database metadata found."
                 )
-
-                # Retrieve column names and data types
-                cursor.execute(
-                    """
-                    SELECT column_name, data_type
-                    FROM information_schema.columns
-                    WHERE table_schema = %s
-                    AND table_name = %s
-                    ORDER BY ordinal_position;
-                    """,
-                    (schema_name, table_name)
-                )
-
-                columns_list = cursor.fetchall()
-
-                for column in columns_list:
-
-                    column_name = column[0]
-                    data_type = column[1]
-
-                    schema_info_context += (
-                        f"  Column: {column_name}, "
-                        f"Data Type: {data_type}\n"
-                    )
-
-                # Safely retrieve five sample records
-                sample_query = sql.SQL(
-                    "SELECT * FROM {}.{} LIMIT 5;"
-                ).format(
-                    sql.Identifier(schema_name),
-                    sql.Identifier(table_name)
-                )
-
-                cursor.execute(sample_query)
-
-                sample_data = cursor.fetchall()
-
-                schema_info_context += "  Sample Data:\n"
-
-                for row in sample_data:
-                    schema_info_context += f"    {row}\n"
-
-        except psycopg2.Error:
-            logger.exception("Error fetching schema details")
 
             schema_info_context = (
-                "Error fetching schema details: "
-                "Database query failed"
+                f"Database Schema: {schema_name}\n"
             )
 
-        finally:
-            self._close_resources(cursor, connection)
+            current_table = None
 
-        return schema_info_context
+            for table_name, column_name, data_type in columns:
+
+                if table_name != current_table:
+
+                    schema_info_context += (
+                        f"\nTable: {table_name}\n"
+                    )
+
+                    current_table = table_name
+
+                schema_info_context += (
+                    f"  Column: {column_name}, "
+                    f"Data Type: {data_type}\n"
+                )
+
+            return schema_info_context
+
+        except psycopg2.Error:
+
+            logger.exception(
+                "Error fetching schema details"
+            )
+
+            raise
+
+        finally:
+
+            self._close_resources(cursor, connection)
 
     def execute_sql(self, query):
 
         connection = self.connection
         cursor = None
 
-        # Verify database connection
-        if connection is None or connection.closed:
-            logger.error("Database connection unavailable")
-            return None
-
         try:
-            cursor = connection.cursor()
 
-            # Execute the generated SQL query
+            # Validate generated SQL independently
+            is_valid, reason = validate_sql(query)
+
+            if not is_valid:
+
+                logger.warning(
+                    "SQL execution blocked: %s",
+                    reason
+                )
+
+                raise SQLValidationError(reason)
+
+            # Verify database connection
+            if connection is None or connection.closed:
+
+                raise psycopg2.OperationalError(
+                    "Database connection unavailable"
+                )
+
+            # Enforce read-only transactions
+            connection.set_session(
+                readonly=True,
+                autocommit=False
+            )
+
+            # Configure transaction-level security
+            with connection.cursor() as setup_cursor:
+
+                setup_cursor.execute(
+                    "SET LOCAL statement_timeout = '15s';"
+                )
+
+                setup_cursor.execute(
+                    "SET LOCAL lock_timeout = '3s';"
+                )
+
+                setup_cursor.execute(
+                    "SET LOCAL search_path TO pg_catalog, public, pg_temp;"
+                )
+
+            # Use a server-side cursor
+            cursor = connection.cursor(
+                name="ai_agent_result"
+            )
+
+            # Execute validated SQL
             cursor.execute(query)
 
-            result = cursor.fetchall()
+            # Enforce maximum result size
+            max_rows = 1000
 
-            connection.commit()
+            result = cursor.fetchmany(max_rows + 1)
+
+            if len(result) > max_rows:
+
+                raise SQLResultLimitError(
+                    "Query returned more than 1000 rows. "
+                    "Please request fewer records."
+                )
 
             return str(result)
 
         except psycopg2.Error:
-            logger.exception("Error executing SQL query")
-            return None
+
+            logger.exception(
+                "Error executing SQL query"
+            )
+
+            raise
 
         finally:
-            self._close_resources(cursor, connection)
 
+            self._close_resources(cursor, connection)
     @staticmethod
     def _close_resources(cursor, connection):
 

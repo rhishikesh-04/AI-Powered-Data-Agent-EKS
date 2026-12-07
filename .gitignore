@@ -21,6 +21,7 @@ venv/
 # Generated ETL data
 data/extract/
 data/transform/
+data/pokemon_test.csv
 
 # Local logs
 *.log

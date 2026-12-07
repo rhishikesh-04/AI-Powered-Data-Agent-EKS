@@ -5,7 +5,6 @@ venv/
 # Environment variables and secrets
 .env
 .env.*
-!.env_example
 *.pem
 *.key
 
@@ -30,3 +29,9 @@ dist/
 
 # Local datasets and generated files
 data/
+
+# Kubernetes deployment configuration
+k8s/
+
+# Database testing output
+test_schema_details.txt
