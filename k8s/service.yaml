@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: ai-data-agent-service
+  namespace: ai-data-agent
+  labels:
+    app: ai-data-agent
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: ai-data-agent
+
+  ports:
+    - name: http
+      protocol: TCP
+      port: 8000
+      targetPort: 8000

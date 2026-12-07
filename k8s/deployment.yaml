@@ -1,0 +1,85 @@
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: ai-data-agent
+  namespace: ai-data-agent
+  labels:
+    app: ai-data-agent
+
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: ai-data-agent
+
+  template:
+    metadata:
+      labels:
+        app: ai-data-agent
+
+    spec:
+      automountServiceAccountToken: false
+
+      containers:
+        - name: ai-data-agent
+          image: ai-data-agent:v5
+          imagePullPolicy: Never
+
+          ports:
+            - name: http
+              containerPort: 8000
+
+          envFrom:
+            - configMapRef:
+                name: ai-data-agent-config
+
+            - secretRef:
+                name: ai-data-agent-secret
+
+          volumeMounts:
+            - name: rds-certificate
+              mountPath: /etc/rds-certs
+              readOnly: true
+
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+
+            limits:
+              cpu: "1000m"
+              memory: "1024Mi"
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+      volumes:
+        - name: rds-certificate
+          configMap:
+            name: rds-ca-cert

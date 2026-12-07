@@ -53,3 +53,6 @@ kubeconfig.yml
 *.key
 *.p12
 *.pfx
+
+# Environment-specific Kubernetes configuration
+k8s/configmap.yaml

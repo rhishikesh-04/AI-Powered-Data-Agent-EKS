@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ai-data-agent-config
+  namespace: ai-data-agent
+  labels:
+    app: ai-data-agent
+
+data:
+  host: "REPLACE_WITH_RDS_ENDPOINT"
+  port: "5433"
+  database: "postgres"
+  PGHOSTADDR: "REPLACE_WITH_DOCKER_HOST_IP"
+  PGSSLMODE: "verify-full"
+  PGSSLROOTCERT: "/etc/rds-certs/global-bundle.pem"
