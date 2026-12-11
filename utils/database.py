@@ -129,7 +129,7 @@ class DatabaseUtil:
 
             self._close_resources(cursor, connection)
 
-    def execute_sql(self, query):
+    def execute_sql(self, query, *, structured=False):
 
         connection = self.connection
         cursor = None
@@ -196,6 +196,20 @@ class DatabaseUtil:
                     "Please request fewer records."
                 )
 
+            # Return structured results when requested
+            if structured:
+
+                columns = [
+                   column.name
+                   for column in cursor.description
+               ]
+
+                return {
+                    "columns": columns,
+                    "rows": result
+               }
+
+            # Maintain backward compatibility
             return str(result)
 
         except psycopg2.Error:

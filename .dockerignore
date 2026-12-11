@@ -35,3 +35,28 @@ k8s/
 
 # Database testing output
 test_schema_details.txt
+
+# Local database administration and verification scripts
+audit_db_permissions.py
+harden_db_permissions.py
+verify_database_compatibility.py
+verify_db_security.py
+
+# Database backups
+db_backup/
+
+# AWS credentials
+.aws/
+
+# Kubernetes credentials
+.kube/
+kubeconfig
+kubeconfig.yaml
+kubeconfig.yml
+
+# Additional private certificates
+*.p12
+*.pfx
+
+# Local logs
+*.log

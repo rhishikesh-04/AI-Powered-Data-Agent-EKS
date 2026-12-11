@@ -56,3 +56,12 @@ kubeconfig.yml
 
 # Environment-specific Kubernetes configuration
 k8s/configmap.yaml
+
+# Local database administration and verification scripts
+/audit_db_permissions.py
+/harden_db_permissions.py
+/verify_database_compatibility.py
+/verify_db_security.py
+
+# Generated database testing output
+/test_schema_details.txt

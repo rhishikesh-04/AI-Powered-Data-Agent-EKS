@@ -109,6 +109,10 @@ def ask_question(request: QuestionRequest):
             "generated_sql_query"
         )
 
+        # Do not expose empty SQL or unsupported request markers
+        if not generated_sql or generated_sql.strip() == "UNSUPPORTED_REQUEST":
+             generated_sql = None
+
         answer = agent_result.get("final_answer")
 
         # Fallback for nested messages
